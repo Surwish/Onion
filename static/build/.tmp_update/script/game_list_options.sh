@@ -8,14 +8,18 @@ recentlist=/mnt/SDCARD/Roms/recentlist.json
 recentlist_hidden=/mnt/SDCARD/Roms/recentlist-hidden.json
 recentlist_temp=/tmp/recentlist-temp.json
 
-UI_TITLE="GLO"
+UI_TITLE="OPTIONS"
 
 mkdir -p $radir/cores/cache
 
 cd $sysdir
 
 device_model=$(cat /tmp/deviceModel)
-has_networking=$([ $device_model -eq 354 ] && echo 1 || echo 0)
+if [ "$device_model" -eq 354 ] || [ "$device_model" -eq 285 ]; then
+    has_networking=1
+else
+    has_networking=0
+fi
 
 ROM_TYPE_UNKNOWN=0
 ROM_TYPE_GAME=1
@@ -28,7 +32,7 @@ TAB_RECENTS=10
 TAB_EXPERT=16
 current_tab=$(cat /tmp/state.json | grep "\"type\":" | sed -e 's/^.*:\s*//g' | sed -e 's/\s*,$//g' | xargs | awk '{ print $2 }')
 
-cmd=$(cat ./cmd_to_run.sh 2> /dev/null)
+cmd=$(cat ./cmd_to_run.sh 2>/dev/null)
 rompath=""
 emupath=""
 emulabel=""
@@ -63,7 +67,7 @@ main() {
     fi
 
     firstrecententry=$(head -n 1 "$currentrecentlist")
-    sed '1d' $currentrecentlist > $recentlist_temp
+    sed '1d' $currentrecentlist >$recentlist_temp
     mv $recentlist_temp $currentrecentlist
 
     if [ $current_tab -eq $TAB_GAMES ]; then
@@ -82,7 +86,7 @@ main() {
         exit
     fi
 
-    rm -f ./cmd_to_run.sh 2> /dev/null
+    rm -f ./cmd_to_run.sh 2>/dev/null
 
     emupath=$(dirname $(echo "$cmd" | awk '{ gsub(/"/, "", $2); st = index($2,".."); if (st) { print substr($2,0,st) } else { print $2 } }'))
 
@@ -91,11 +95,11 @@ main() {
     else
         rompath=$(echo "$cmd" | awk '{ st = index($0,"\" \""); print substr($0,st+3,length($0)-st-3) }')
 
+        export cookie_rom_path="$rompath"
+
         if echo "$rompath" | grep -q ":"; then
             rompath=$(echo "$rompath" | awk '{st = index($0,":"); print substr($0,st+1)}')
         fi
-
-        export cookie_rom_path="$rompath"
 
         if check_is_game "$rompath"; then
             romtype=$ROM_TYPE_GAME
@@ -236,7 +240,7 @@ check_is_game() {
 }
 
 add_game_to_recent_list() {
-    echo "$firstrecententry" | cat - "$currentrecentlist" > "$recentlist_temp"
+    echo "$firstrecententry" | cat - "$currentrecentlist" >"$recentlist_temp"
     mv "$recentlist_temp" "$currentrecentlist"
 }
 
@@ -311,11 +315,7 @@ get_core_info() {
         retroarch_core=$(get_info_value "$romcfg" core)
     fi
 
-    if grep -q "default_core=" "$launch_path"; then
-        default_core="$(cat "$launch_path" | grep "default_core=" | head -1 | awk '{split($0,a,"="); print a[2]}' | xargs)_libretro"
-    else
-        default_core=$(cat "$launch_path" | grep ".retroarch/cores/" | awk '{st = index($0,".retroarch/cores/"); s = substr($0,st+17); st2 = index(s,".so"); print substr(s,0,st2-1)}' | xargs)
-    fi
+    default_core=$(cat "$launch_path" | grep ".retroarch/cores/" | awk '{st = index($0,".retroarch/cores/"); s = substr($0,st+17); st2 = index(s,".so"); print substr(s,0,st2-1)}' | xargs)
 
     if [ "$retroarch_core" == "" ]; then
         retroarch_core="$default_core"
@@ -340,8 +340,8 @@ get_json_value() {
 
 reset_game() {
     echo ":: reset_game $*"
-    echo -e "savestate_auto_load = \"false\"\nconfig_save_on_exit = \"false\"\n" > /tmp/reset.cfg
-    echo "LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so ./retroarch -v --appendconfig \"/tmp/reset.cfg\" -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+    echo -e "savestate_auto_load = \"false\"\nconfig_save_on_exit = \"false\"\n" >$sysdir/reset.cfg
+    echo "LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so ./retroarch -v --appendconfig \"$sysdir/reset.cfg\" -L \"$corepath\" \"$rompath\"" >$sysdir/cmd_to_run.sh
     add_game_to_recent_list
     exit 0
 }
@@ -401,8 +401,8 @@ change_core() {
                     continue
                 fi
 
-                echo "$entry" >> $single_ext_cache_path
-            done < $ext_cache_path
+                echo "$entry" >>$single_ext_cache_path
+            done <$ext_cache_path
         fi
 
         if [ "$default_core" == "" ]; then
@@ -430,7 +430,7 @@ change_core() {
 
             available_cores="$available_cores $tmp_core"
             available_corenames="$available_corenames \"$tmp_corename\""
-        done < $single_ext_cache_path
+        done <$single_ext_cache_path
 
         if [ "$is_archive" == "" ]; then
             break
@@ -466,12 +466,12 @@ change_core() {
         reset_core
     else
         if [ -f "$romcfgpath" ]; then
-            awk '!/core /' "$romcfgpath" > temp && mv temp "$romcfgpath"
+            awk '!/core /' "$romcfgpath" >temp && mv temp "$romcfgpath"
         else
             mkdir -p "$(dirname "$romcfgpath")"
         fi
 
-        echo "core = \"$new_core\"" >> "$romcfgpath"
+        echo "core = \"$new_core\"" >>"$romcfgpath"
     fi
 }
 
@@ -496,7 +496,7 @@ rename_rom() {
     prev_name="$(basename "$rompath" ".$romext")"
     runcmd="LD_PRELOAD=/mnt/SDCARD/miyoo/lib/libpadsp.so ./bin/kbinput -i \"$prev_name\" -t \"RENAME ROM\""
 
-    eval $runcmd > temp
+    eval $runcmd >temp
     retcode=$?
 
     kboutput=$(cat temp | tail -1)
