@@ -16,15 +16,16 @@ main() {
     # Set model ID based on hardware detection
     if [ -e /sys/devices/soc0/soc/soc:hall-mh248/hallvalue ] || [ -e /dev/input/event1 ]; then
         export DEVICE_ID=$MODEL_MMF
-    elif axp 0 > /dev/null 2>&1; then
+        change_resolution
+    elif axp 0 >/dev/null 2>&1; then
         export DEVICE_ID=$MODEL_MMP
     else
         export DEVICE_ID=$MODEL_MM
     fi
-    echo -n "$DEVICE_ID" > /tmp/deviceModel
+    echo -n "$DEVICE_ID" >/tmp/deviceModel
 
     SERIAL_NUMBER=$(read_uuid)
-    echo -n "$SERIAL_NUMBER" > /tmp/deviceSN
+    echo -n "$SERIAL_NUMBER" >/tmp/deviceSN
 
     touch /tmp/is_booting
     check_installer
@@ -90,7 +91,7 @@ main() {
     keymon &
 
     # Init
-    rm /tmp/.offOrder 2> /dev/null
+    rm /tmp/.offOrder 2>/dev/null
     HOME=/mnt/SDCARD/RetroArch/
 
     # Disable VNC server flag at boot
@@ -103,10 +104,10 @@ main() {
     menu_pressed=$?
 
     if [ $menu_pressed -eq 0 ]; then
-        rm -f "$sysdir/cmd_to_run.sh" 2> /dev/null
+        rm -f "$sysdir/cmd_to_run.sh" 2>/dev/null
     fi
 
-    if [ $DEVICE_ID -eq $MODEL_MMF ] || [ $DEVICE_ID -eq $MODEL_MMP ]; then
+    if [ $DEVICE_ID -eq $MODEL_MMP ]; then
         if [ -f /mnt/SDCARD/RetroArch/retroarch_miyoo354 ]; then
             # Mount miyoo354 RA version
             mount -o bind /mnt/SDCARD/RetroArch/retroarch_miyoo354 /mnt/SDCARD/RetroArch/retroarch
@@ -131,7 +132,7 @@ main() {
     if [ ! -f $sysdir/config/.noAutoStart ]; then
         state_change check_game
     else
-        rm -f "$sysdir/cmd_to_run.sh" 2> /dev/null
+        rm -f "$sysdir/cmd_to_run.sh" 2>/dev/null
     fi
 
     startup_app=$(cat $sysdir/config/startup/app)
@@ -141,7 +142,7 @@ main() {
         touch $sysdir/.runGameSwitcher
     elif [ $startup_app -eq 2 ]; then
         log "\n\n:: STARTUP APP: RetroArch\n\n"
-        echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" > $sysdir/cmd_to_run.sh
+        echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v" >$sysdir/cmd_to_run.sh
         touch /tmp/quick_switch
     elif [ $startup_app -eq 3 ]; then
         log "\n\n:: STARTUP APP: AdvanceMENU\n\n"
@@ -169,7 +170,7 @@ state_change() {
 }
 
 set_prev_state() {
-    echo "$1" > /tmp/prev_state
+    echo "$1" >/tmp/prev_state
 }
 
 clear_logs() {
@@ -186,7 +187,7 @@ clear_logs() {
         ./runtime.log \
         ./update_networking.log \
         ./easy_netplay.log \
-        2> /dev/null
+        2>/dev/null
 }
 
 check_main_ui() {
@@ -228,7 +229,7 @@ launch_main_ui() {
     PATH="$miyoodir/app:$PATH" \
         LD_LIBRARY_PATH="$miyoodir/lib:/config/lib:/lib" \
         LD_PRELOAD="$miyoodir/lib/libpadsp.so" \
-        ./MainUI 2>&1 > /dev/null
+        ./MainUI 2>&1 >/dev/null
 
     # Merge the last game launched into the recent list
     check_hide_recents
@@ -236,7 +237,7 @@ launch_main_ui() {
     # Check if wifi setting changed
     if [ $(/customer/app/jsonval wifi) -ne $wifi_setting ]; then
         touch /tmp/network_changed
-        rm /tmp/ntp_synced 2> /dev/null
+        rm /tmp/ntp_synced 2>/dev/null
         sync
     fi
 
@@ -268,7 +269,7 @@ launch_game_menu() {
 
     if [ $? -ne 0 ]; then
         log "\n\n< Back to MainUI\n\n"
-        rm -f $sysdir/cmd_to_run.sh 2> /dev/null
+        rm -f $sysdir/cmd_to_run.sh 2>/dev/null
         check_off_order "End"
     fi
 }
@@ -327,7 +328,7 @@ launch_game() {
         if echo "$rompath" | grep -q ":"; then
             launch_script=$(echo "$rompath" | awk '{split($0,a,":"); print a[1]}')
             rompath=$(echo "$rompath" | awk '{split($0,a,":"); print a[2]}')
-            echo "LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so \"$launch_script\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+            echo "LD_PRELOAD=/mnt/SDCARD/miyoo/app/../lib/libpadsp.so \"$launch_script\" \"$rompath\"" >$sysdir/cmd_to_run.sh
         fi
 
         orig_path="$rompath"
@@ -340,7 +341,7 @@ launch_game() {
             if [ "$rompath" != "$orig_path" ]; then
                 temp=$(cat $sysdir/cmd_to_run.sh)
                 cmd_replaced=$(echo "$temp" | rev | sed 's/^"[^"]*"//g' | rev)"\"$rompath\""
-                echo "$cmd_replaced" > $sysdir/cmd_to_run.sh
+                echo "$cmd_replaced" >$sysdir/cmd_to_run.sh
             fi
             romcfgpath="$(dirname "$rompath")/.game_config/$(basename "$rompath" ".$romext").cfg"
             log "rompath: $rompath (ext: $romext)"
@@ -363,7 +364,7 @@ launch_game() {
         # Handle dollar sign
         if echo "$rompath" | grep -q "\$"; then
             temp=$(cat $sysdir/cmd_to_run.sh)
-            echo "$temp" | sed 's/\$/\\\$/g' > $sysdir/cmd_to_run.sh
+            echo "$temp" | sed 's/\$/\\\$/g' >$sysdir/cmd_to_run.sh
         fi
 
         # Kill services for maximum performance
@@ -379,8 +380,8 @@ launch_game() {
     fi
 
     # Prevent quick switch loop
-    rm -f /tmp/quick_switch 2> /dev/null
-    rm -f /tmp/force_auto_load_state 2> /dev/null
+    rm -f /tmp/quick_switch 2>/dev/null
+    rm -f /tmp/force_auto_load_state 2>/dev/null
 
     log "----- COMMAND:"
     log "$(cat $sysdir/cmd_to_run.sh)"
@@ -443,7 +444,7 @@ launch_game() {
 
 force_retroarch_cfg() {
     # Enable network commands in RetroArch
-    cat > /tmp/onion_ra_patch.cfg <<- EOM
+    cat >/tmp/onion_ra_patch.cfg <<-EOM
 network_cmd_enable = "true"
 EOM
 
@@ -475,12 +476,12 @@ override_game_core() {
 
     if [ -f "/mnt/SDCARD/RetroArch/$corepath" ] && echo "$cmd" | grep -qv "retroarch/cores"; then # Do not override game core when launching from GS
         if echo "$cmd" | grep -q "/tmp/reset.cfg"; then
-            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v --appendconfig \"/tmp/reset.cfg\" -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v --appendconfig \"/tmp/reset.cfg\" -L \"$corepath\" \"$rompath\"" >$sysdir/cmd_to_run.sh
         elif [ -f /tmp/force_auto_load_state ]; then
-            echo -e "savestate_auto_load = \"true\"\nconfig_save_on_exit = \"false\"\n" > /tmp/auto_load_state.cfg
-            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v --appendconfig \"/tmp/auto_load_state.cfg\" -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+            echo -e "savestate_auto_load = \"true\"\nconfig_save_on_exit = \"false\"\n" >/tmp/auto_load_state.cfg
+            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v --appendconfig \"/tmp/auto_load_state.cfg\" -L \"$corepath\" \"$rompath\"" >$sysdir/cmd_to_run.sh
         else
-            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v -L \"$corepath\" \"$rompath\"" > $sysdir/cmd_to_run.sh
+            echo "LD_PRELOAD=$miyoodir/lib/libpadsp.so ./retroarch -v -L \"$corepath\" \"$rompath\"" >$sysdir/cmd_to_run.sh
         fi
     fi
 }
@@ -491,10 +492,10 @@ launch_game_postprocess() {
     rompath="$3"
 
     # Reset CPU frequency
-    echo ondemand > /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    echo ondemand >/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
 
     # Reset flags
-    rm /tmp/stay_awake 2> /dev/null
+    rm /tmp/stay_awake 2>/dev/null
 
     # TIMER END + SHUTDOWN CHECK
     if [ $is_game -eq 1 ]; then
@@ -502,9 +503,9 @@ launch_game_postprocess() {
         playActivity stop "$rompath"
 
         if echo "$cmd" | grep -q "/tmp/reset.cfg"; then
-            echo "$cmd" | sed 's/ --appendconfig \"\/tmp\/reset.cfg\"//g' > $sysdir/cmd_to_run.sh
+            echo "$cmd" | sed 's/ --appendconfig \"\/tmp\/reset.cfg\"//g' >$sysdir/cmd_to_run.sh
         elif echo "$cmd" | grep -q "/tmp/auto_load_state.cfg"; then
-            echo "$cmd" | sed 's/ --appendconfig \"\/tmp\/auto_load_state.cfg\"//g' > $sysdir/cmd_to_run.sh
+            echo "$cmd" | sed 's/ --appendconfig \"\/tmp\/auto_load_state.cfg\"//g' >$sysdir/cmd_to_run.sh
         fi
 
         if [ -f /tmp/.lowBat ]; then
@@ -560,7 +561,7 @@ get_full_resolution_path() {
 
 is_running() {
     process_name="$1"
-    pgrep "$process_name" > /dev/null
+    pgrep "$process_name" >/dev/null
 }
 
 get_info_value() {
@@ -575,7 +576,7 @@ check_switcher() {
         rm -f /tmp/quick_switch
     else
         # Return to MainUI
-        rm $sysdir/cmd_to_run.sh 2> /dev/null
+        rm $sysdir/cmd_to_run.sh 2>/dev/null
         sync
     fi
 
@@ -618,14 +619,14 @@ check_hide_recents() {
     if [ ! -f $sysdir/config/.showRecents ]; then
         # Hide recents by removing the json file
         if [ -f $recentlist ]; then
-            cat $recentlist $recentlist_hidden > $recentlist_temp
+            cat $recentlist $recentlist_hidden >$recentlist_temp
             mv -f $recentlist_temp $recentlist_hidden
             rm -f $recentlist
         fi
     else
         # Restore recentlist
         if [ -f $recentlist_hidden ]; then
-            cat $recentlist $recentlist_hidden > $recentlist_temp
+            cat $recentlist $recentlist_hidden >$recentlist_temp
             mv -f $recentlist_temp $recentlist
             rm -f $recentlist_hidden
         fi
@@ -642,7 +643,7 @@ mount_main_ui() {
 
     if [ "$mainui_mount" != "$mainui_srcname" ]; then
         if mount | grep -q "$mainui_target"; then
-            umount $mainui_target 2> /dev/null
+            umount $mainui_target 2>/dev/null
         fi
 
         if [ ! -f $mainui_target ]; then
@@ -686,7 +687,7 @@ get_screen_resolution() {
         screen_resolution="640x480"
     fi
 
-    echo -n "$screen_resolution" > /tmp/screen_resolution
+    echo -n "$screen_resolution" >/tmp/screen_resolution
 }
 
 mute_theme_bgm() {
@@ -732,7 +733,7 @@ init_system() {
 
     if [ $DEVICE_ID -eq $MODEL_MMF ] || [ $DEVICE_ID -eq $MODEL_MMP ]; then
         if [ -f $sysdir/config/.lcdvolt ]; then
-            $sysdir/script/lcdvolt.sh 2> /dev/null
+            $sysdir/script/lcdvolt.sh 2>/dev/null
         fi
     fi
 
@@ -743,7 +744,7 @@ init_system() {
     log "brightness: $brightness -> $brightness_raw"
 
     # init backlight
-    echo 0 > /sys/class/pwm/pwmchip0/export
+    echo 0 >/sys/class/pwm/pwmchip0/export
     pwmfile="$sysdir/config/.pwmfrequency"
     if [ -s $pwmfile ]; then
         # 0 - 9 = 100 - 1000 Hz
@@ -751,9 +752,9 @@ init_system() {
     else
         frequency=800
     fi
-    echo $frequency > /sys/class/pwm/pwmchip0/pwm0/period
-    echo $brightness_raw > /sys/class/pwm/pwmchip0/pwm0/duty_cycle
-    echo 1 > /sys/class/pwm/pwmchip0/pwm0/enable
+    echo $frequency >/sys/class/pwm/pwmchip0/pwm0/period
+    echo $brightness_raw >/sys/class/pwm/pwmchip0/pwm0/duty_cycle
+    echo 1 >/sys/class/pwm/pwmchip0/pwm0/enable
 
     get_screen_resolution
 }
@@ -784,8 +785,8 @@ load_settings() {
     if [ $DEVICE_ID -eq $MODEL_MM ]; then
         # init charger detection
         if [ ! -f /sys/devices/gpiochip0/gpio/gpio59/direction ]; then
-            echo 59 > /sys/class/gpio/export
-            echo in > /sys/devices/gpiochip0/gpio/gpio59/direction
+            echo 59 >/sys/class/gpio/export
+            echo in >/sys/devices/gpiochip0/gpio/gpio59/direction
         fi
 
         if [ $(/customer/app/jsonval vol) -ne 20 ] || [ $(/customer/app/jsonval mute) -ne 0 ]; then
@@ -793,7 +794,7 @@ load_settings() {
             cat /mnt/SDCARD/system.json |
                 sed 's/^\s*"vol":\s*[0-9][0-9]*/\t"vol":\t20/g' |
                 sed 's/^\s*"mute":\s*[0-9][0-9]*/\t"mute":\t0/g' \
-                    > temp
+                    >temp
             mv -f temp /mnt/SDCARD/system.json
         fi
     fi
@@ -803,7 +804,7 @@ load_settings() {
         volume=$(printf '%d' "$(cat "$default_volume")")
         if [ $? -eq 0 ]; then
             cat /mnt/SDCARD/system.json |
-                sed 's/^\s*"vol":\s*[0-9][0-9]*/\t"vol":\t'$volume'/g' > temp
+                sed 's/^\s*"vol":\s*[0-9][0-9]*/\t"vol":\t'$volume'/g' >temp
             mv -f temp /mnt/SDCARD/system.json
         fi
     fi
@@ -917,5 +918,5 @@ check_installer() {
 if [ -f $sysdir/config/.logging ]; then
     main
 else
-    main 2>&1 > /dev/null
+    main 2>&1 >/dev/null
 fi
