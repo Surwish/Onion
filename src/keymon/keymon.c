@@ -46,7 +46,7 @@
 #define PF_KTHREAD 0x00200000
 
 // for suspend / hibernate
-#define CHECK_SEC 15   // Interval sec to check hibernate/adc (用作默认值)
+#define CHECK_SEC 15   // Interval sec to check hibernate/adc (used as default)
 #define SHUTDOWN_MIN 1 // Minutes to power off after hibernate
 #define REPEAT_SEC(val) ((val * 1000 - 250) / 50)
 #define PIDMAX 32
@@ -293,7 +293,7 @@ void suspend_exec(int timeout)
     uint32_t killexit = 0;
     int lid_check_counter = 0;
     int suspend_lid_state = read_lid_state(); // Store initial lid state
-    int last_lid_state = suspend_lid_state; // 在挂起期间跟踪最后状态
+    int last_lid_state = suspend_lid_state; // track most recent observed state during suspend
 
     /*
      * Instead of blocking for the whole `timeout`, poll in 1s increments so
@@ -373,7 +373,7 @@ void suspend_exec(int timeout)
                         snprintf(dbg_msg, sizeof(dbg_msg), "Lid state changed during suspend: %d -> %d", last_lid_state, current_lid);
                         print_debug(dbg_msg);
                         if (current_lid == 1) {
-                            /* 去抖动: ensure lid stays open briefly before waking */
+                            /* debounce: ensure lid stays open briefly before waking */
                             msleep(100);
                             int stable_lid = read_lid_state();
                             if (stable_lid == 1) {
@@ -1102,7 +1102,7 @@ int main(void)
                         }
 
                         if (ignore_close) {
-                            print_debug("唤醒后不久被忽略的盖子关闭");
+                            print_debug("Ignored lid close shortly after wake");
                             /* remove marker to avoid permanently ignoring closes */
                             remove("/tmp/.lid_woke");
                             last_lid_state = current_lid_state;
